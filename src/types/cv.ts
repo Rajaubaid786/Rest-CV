@@ -134,6 +134,7 @@ export interface MasterProfile {
 
 export type ApplicationStatus = 'draft' | 'applied' | 'interview' | 'offer' | 'archived';
 export type PaperSize = 'a4' | 'letter';
+export type PageMode = 'single' | 'multi';
 export type CoverLetterTone = 'concise' | 'narrative' | 'formal';
 
 export interface SectionImpactScore {
@@ -194,6 +195,7 @@ export interface TailoredApplication {
   notes: string;
   templateId: string;
   paperSize: PaperSize;
+  pageMode?: PageMode;
   accentColor: string;
   fontScale: 'compact' | 'standard' | 'relaxed';
   tailoringMode: 'offline' | 'ai';

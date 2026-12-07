@@ -33,8 +33,10 @@ function reorderArray<T>(list: T[], fromIdx: number, toIdx: number): T[] {
 }
 
 const inputCls =
-  'w-full rounded-md border border-[#DDD8CE] bg-white px-3 py-2 text-sm text-[#262420] placeholder:text-[#9A958B] focus:border-[#1F513F] focus:outline-none focus:ring-2 focus:ring-[#1F513F]/15 transition-colors';
-const labelCls = 'block text-xs font-medium text-[#5E5A53] mb-1';
+  'w-full rounded-md border border-[#DDD8CE] dark:border-[#3A3731] bg-white dark:bg-[#191815] px-3 py-2 text-sm text-[#262420] dark:text-[#EFECE6] placeholder:text-[#9A958B] dark:placeholder:text-[#7A756C] focus:border-[#1F513F] dark:focus:border-[#3B8F70] focus:outline-none focus:ring-2 focus:ring-[#1F513F]/15 dark:focus:ring-[#3B8F70]/20 transition-colors';
+const labelCls = 'block text-xs font-medium text-[#5E5A53] dark:text-[#A8A399] mb-1';
+const addBtnCls =
+  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] dark:text-[#6CC4A1] bg-[#EBF2EE] dark:bg-[#1C2E27] hover:bg-[#DFECE5] dark:hover:bg-[#243B32] rounded-md transition-colors';
 
 export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange }) => {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -152,27 +154,27 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
   return (
     <div className="space-y-4">
       {/* Personal Details (Pinned Top) */}
-      <div className="rounded-lg border border-[#E5E2DA] bg-white">
+      <div className="rounded-lg border border-[#E5E2DA] dark:border-[#302E29] bg-white dark:bg-[#1F1E1B]">
         <button
           type="button"
           onClick={() => toggleOpen('personal')}
-          className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-[#FAF9F6] transition-colors rounded-t-lg"
+          className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#25231F] transition-colors rounded-t-lg"
         >
           <div className="flex items-center gap-2.5">
             {openSections.personal ? (
-              <ChevronDown className="w-4 h-4 text-[#6E6A63]" />
+              <ChevronDown className="w-4 h-4 text-[#6E6A63] dark:text-[#A8A399]" />
             ) : (
-              <ChevronRight className="w-4 h-4 text-[#6E6A63]" />
+              <ChevronRight className="w-4 h-4 text-[#6E6A63] dark:text-[#A8A399]" />
             )}
-            <span className="font-display text-sm font-semibold text-[#262420]">
+            <span className="font-display text-sm font-semibold text-[#262420] dark:text-[#EFECE6]">
               Personal & Contact Information
             </span>
           </div>
-          <span className="text-xs text-[#8B867D]">{cv.personal.fullName || 'Required'}</span>
+          <span className="text-xs text-[#8B867D] dark:text-[#8E897F]">{cv.personal.fullName || 'Required'}</span>
         </button>
 
         {openSections.personal && (
-          <div className="px-4 pb-4 pt-2 border-t border-[#EFECE6] grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="px-4 pb-4 pt-2 border-t border-[#EFECE6] dark:border-[#2C2A25] grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className={labelCls}>Full Name</label>
               <input
@@ -271,7 +273,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
       </div>
 
       {/* Reorderable Sections Header Hint */}
-      <div className="flex items-center justify-between px-1 text-xs text-[#7A756C]">
+      <div className="flex items-center justify-between px-1 text-xs text-[#7A756C] dark:text-[#8E897F]">
         <span>Drag section handles or use arrows to reorder layout live</span>
         <span className="font-mono-tabular">
           {cv.sectionOrder.length - (cv.hiddenSections?.length || 0)}/{cv.sectionOrder.length} visible
@@ -311,17 +313,17 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
               setDragSectionKey(null);
               setDragOverSectionKey(null);
             }}
-            className={`rounded-lg border bg-white transition-all ${
+            className={`rounded-lg border bg-white dark:bg-[#1F1E1B] transition-all ${
               isDropTarget
-                ? 'border-[#1F513F] ring-2 ring-[#1F513F]/20'
-                : 'border-[#E5E2DA]'
+                ? 'border-[#1F513F] dark:border-[#3B8F70] ring-2 ring-[#1F513F]/20 dark:ring-[#3B8F70]/25'
+                : 'border-[#E5E2DA] dark:border-[#302E29]'
             } ${hidden ? 'opacity-65' : ''}`}
           >
             <div className="flex items-center justify-between gap-2 px-3 py-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   title="Drag to reorder section"
-                  className="cursor-grab active:cursor-grabbing p-1 text-[#9A958B] hover:text-[#262420]"
+                  className="cursor-grab active:cursor-grabbing p-1 text-[#9A958B] hover:text-[#262420] dark:hover:text-[#EFECE6]"
                 >
                   <GripVertical className="w-4 h-4" />
                 </span>
@@ -331,14 +333,14 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                   className="flex items-center gap-2 text-left min-w-0"
                 >
                   {isOpen ? (
-                    <ChevronDown className="w-4 h-4 text-[#6E6A63] shrink-0" />
+                    <ChevronDown className="w-4 h-4 text-[#6E6A63] dark:text-[#A8A399] shrink-0" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-[#6E6A63] shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[#6E6A63] dark:text-[#A8A399] shrink-0" />
                   )}
-                  <span className="font-display text-sm font-semibold text-[#262420] truncate">
+                  <span className="font-display text-sm font-semibold text-[#262420] dark:text-[#EFECE6] truncate">
                     {key === 'custom' ? cv.customSectionTitle || SECTION_LABELS.custom : SECTION_LABELS[key]}
                   </span>
-                  <span className="text-xs text-[#8B867D] font-mono-tabular whitespace-nowrap">
+                  <span className="text-xs text-[#8B867D] dark:text-[#8E897F] font-mono-tabular whitespace-nowrap">
                     · {sectionCountLabel(key)}
                   </span>
                 </button>
@@ -350,7 +352,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                   disabled={secIdx === 0}
                   onClick={() => moveSection(secIdx, secIdx - 1)}
                   title="Move section up"
-                  className="p-1.5 text-[#7A756C] hover:text-[#262420] disabled:opacity-30 rounded hover:bg-[#F3F1EC]"
+                  className="p-1.5 text-[#7A756C] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] disabled:opacity-30 rounded hover:bg-[#F3F1EC] dark:hover:bg-[#282622]"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
                 </button>
@@ -359,7 +361,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                   disabled={secIdx === cv.sectionOrder.length - 1}
                   onClick={() => moveSection(secIdx, secIdx + 1)}
                   title="Move section down"
-                  className="p-1.5 text-[#7A756C] hover:text-[#262420] disabled:opacity-30 rounded hover:bg-[#F3F1EC]"
+                  className="p-1.5 text-[#7A756C] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] disabled:opacity-30 rounded hover:bg-[#F3F1EC] dark:hover:bg-[#282622]"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />
                 </button>
@@ -367,7 +369,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                   type="button"
                   onClick={() => toggleSectionVisibility(key)}
                   title={hidden ? 'Show section in CV' : 'Hide section from CV'}
-                  className="p-1.5 text-[#7A756C] hover:text-[#1F513F] rounded hover:bg-[#F3F1EC]"
+                  className="p-1.5 text-[#7A756C] dark:text-[#A8A399] hover:text-[#1F513F] dark:hover:text-[#6CC4A1] rounded hover:bg-[#F3F1EC] dark:hover:bg-[#282622]"
                 >
                   {hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
@@ -375,7 +377,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
             </div>
 
             {isOpen && (
-              <div className="px-4 pb-4 pt-3 border-t border-[#EFECE6] space-y-4">
+              <div className="px-4 pb-4 pt-3 border-t border-[#EFECE6] dark:border-[#2C2A25] space-y-4">
                 {/* SUMMARY */}
                 {key === 'summary' && (
                   <div>
@@ -418,14 +420,14 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           setDragItem(null);
                           setDragOverItemIdx(null);
                         }}
-                        className={`pt-3 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] space-y-3 ${
+                        className={`pt-3 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] dark:border-[#2C2A25] space-y-3 ${
                           dragItem?.section === 'experience' && dragOverItemIdx === idx
-                            ? 'bg-[#EBF2EE]/50 rounded p-2'
+                            ? 'bg-[#EBF2EE]/50 dark:bg-[#1C2E27]/60 rounded p-2'
                             : ''
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E5A53]">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E5A53] dark:text-[#A8A399]">
                             <GripVertical className="w-3.5 h-3.5 cursor-grab text-[#9A958B]" />
                             <span>
                               Role {idx + 1}
@@ -439,7 +441,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                               onClick={() =>
                                 onChange({ ...cv, experience: reorderArray(cv.experience, idx, idx - 1) })
                               }
-                              className="p-1 text-[#7A756C] hover:text-[#262420] disabled:opacity-30"
+                              className="p-1 text-[#7A756C] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] disabled:opacity-30"
                             >
                               <ArrowUp className="w-3.5 h-3.5" />
                             </button>
@@ -449,7 +451,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                               onClick={() =>
                                 onChange({ ...cv, experience: reorderArray(cv.experience, idx, idx + 1) })
                               }
-                              className="p-1 text-[#7A756C] hover:text-[#262420] disabled:opacity-30"
+                              className="p-1 text-[#7A756C] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] disabled:opacity-30"
                             >
                               <ArrowDown className="w-3.5 h-3.5" />
                             </button>
@@ -461,7 +463,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                                   experience: cv.experience.filter((x) => x.id !== exp.id),
                                 })
                               }
-                              className="p-1 text-[#8B867D] hover:text-[#B83B2A]"
+                              className="p-1 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                               title="Remove role"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -572,7 +574,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                                   };
                                   onChange({ ...cv, experience: next });
                                 }}
-                                className="mt-2 p-1 text-[#8B867D] hover:text-[#B83B2A]"
+                                className="mt-2 p-1 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                                 title="Delete bullet"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -586,7 +588,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                               next[idx] = { ...exp, bullets: [...exp.bullets, ''] };
                               onChange({ ...cv, experience: next });
                             }}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1F513F] hover:text-[#173E30]"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1F513F] dark:text-[#6CC4A1] hover:text-[#173E30] dark:hover:text-[#8CD6B8]"
                           >
                             <Plus className="w-3.5 h-3.5" /> Add bullet
                           </button>
@@ -614,7 +616,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md transition-colors"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Experience Role
                     </button>
@@ -649,10 +651,10 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           setDragItem(null);
                           setDragOverItemIdx(null);
                         }}
-                        className="pt-3 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] space-y-2.5"
+                        className="pt-3 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] dark:border-[#2C2A25] space-y-2.5"
                       >
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E5A53]">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E5A53] dark:text-[#A8A399]">
                             <GripVertical className="w-3.5 h-3.5 cursor-grab text-[#9A958B]" />
                             <span>{proj.name || `Project ${idx + 1}`}</span>
                           </div>
@@ -666,17 +668,23 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                               }}
                               title="Toggle Highlighted Project"
                               className={`p-1 rounded ${
-                                proj.featured ? 'text-[#1F513F]' : 'text-[#9A958B] hover:text-[#262420]'
+                                proj.featured
+                                  ? 'text-[#1F513F] dark:text-[#6CC4A1]'
+                                  : 'text-[#9A958B] hover:text-[#262420] dark:hover:text-[#EFECE6]'
                               }`}
                             >
-                              <Star className={`w-3.5 h-3.5 ${proj.featured ? 'fill-[#1F513F]' : ''}`} />
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  proj.featured ? 'fill-[#1F513F] dark:fill-[#6CC4A1]' : ''
+                                }`}
+                              />
                             </button>
                             <button
                               type="button"
                               onClick={() =>
                                 onChange({ ...cv, projects: cv.projects.filter((x) => x.id !== proj.id) })
                               }
-                              className="p-1 text-[#8B867D] hover:text-[#B83B2A]"
+                              className="p-1 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -807,7 +815,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md transition-colors"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Project
                     </button>
@@ -872,7 +880,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           onClick={() =>
                             onChange({ ...cv, skills: cv.skills.filter((g) => g.id !== group.id) })
                           }
-                          className="p-2 text-[#8B867D] hover:text-[#B83B2A]"
+                          className="p-2 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -886,7 +894,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           skills: [...cv.skills, { id: uid('sk'), category: 'Core Skills', items: [] }],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md transition-colors"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Skill Group
                     </button>
@@ -897,9 +905,9 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                 {key === 'education' && (
                   <div className="space-y-4">
                     {cv.education.map((edu, idx) => (
-                      <div key={edu.id} className="pt-3 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] space-y-2.5">
+                      <div key={edu.id} className="pt-3 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] dark:border-[#2C2A25] space-y-2.5">
                         <div className="flex justify-between items-center">
-                          <span className="text-xs font-medium text-[#5E5A53]">
+                          <span className="text-xs font-medium text-[#5E5A53] dark:text-[#A8A399]">
                             {edu.institution || `Education ${idx + 1}`}
                           </span>
                           <button
@@ -907,7 +915,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                             onClick={() =>
                               onChange({ ...cv, education: cv.education.filter((x) => x.id !== edu.id) })
                             }
-                            className="p-1 text-[#8B867D] hover:text-[#B83B2A]"
+                            className="p-1 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1014,7 +1022,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Education
                     </button>
@@ -1067,7 +1075,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                               certifications: cv.certifications.filter((c) => c.id !== cert.id),
                             })
                           }
-                          className="p-2 text-[#8B867D] hover:text-[#B83B2A]"
+                          className="p-2 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1084,7 +1092,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Certification
                     </button>
@@ -1134,7 +1142,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           onClick={() =>
                             onChange({ ...cv, languages: cv.languages.filter((l) => l.id !== lang.id) })
                           }
-                          className="p-2 text-[#8B867D] hover:text-[#B83B2A]"
+                          className="p-2 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1151,7 +1159,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Language
                     </button>
@@ -1162,7 +1170,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                 {key === 'publications' && (
                   <div className="space-y-3">
                     {cv.publications.map((pub, idx) => (
-                      <div key={pub.id} className="space-y-2 pt-2 first:pt-0 border-t first:border-t-0 border-[#ECE9E2]">
+                      <div key={pub.id} className="space-y-2 pt-2 first:pt-0 border-t first:border-t-0 border-[#ECE9E2] dark:border-[#2C2A25]">
                         <div className="flex gap-2">
                           <input
                             type="text"
@@ -1183,7 +1191,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                                 publications: cv.publications.filter((p) => p.id !== pub.id),
                               })
                             }
-                            className="p-2 text-[#8B867D] hover:text-[#B83B2A]"
+                            className="p-2 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1225,7 +1233,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Publication
                     </button>
@@ -1275,7 +1283,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           onClick={() =>
                             onChange({ ...cv, awards: cv.awards.filter((a) => a.id !== awd.id) })
                           }
-                          className="p-2 text-[#8B867D] hover:text-[#B83B2A]"
+                          className="p-2 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1289,7 +1297,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           awards: [...cv.awards, { id: uid('awd'), title: '', issuer: '', date: '' }],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Award
                     </button>
@@ -1310,7 +1318,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                       />
                     </div>
                     {cv.customItems.map((item, idx) => (
-                      <div key={item.id} className="space-y-2 pt-2 border-t border-[#ECE9E2]">
+                      <div key={item.id} className="space-y-2 pt-2 border-t border-[#ECE9E2] dark:border-[#2C2A25]">
                         <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
                           <input
                             type="text"
@@ -1342,7 +1350,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                                 customItems: cv.customItems.filter((c) => c.id !== item.id),
                               })
                             }
-                            className="p-2 text-[#8B867D] hover:text-[#B83B2A]"
+                            className="p-2 text-[#8B867D] hover:text-[#B83B2A] dark:hover:text-[#F07D6C]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1371,7 +1379,7 @@ export const CVDragDropEditor: React.FC<CVDragDropEditorProps> = ({ cv, onChange
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md"
+                      className={addBtnCls}
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Custom Entry
                     </button>

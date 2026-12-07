@@ -6,8 +6,10 @@ import {
   LayoutDashboard,
   Layers,
   Menu,
+  Moon,
   Save,
   Sliders,
+  Sun,
   Users,
   X,
 } from 'lucide-react';
@@ -30,7 +32,12 @@ import {
 } from './lib/storage';
 import { analyzeATS, generateCoverLetterOffline, tailorCVOffline } from './lib/atsEngine';
 import { createEmptyCV } from './lib/importer';
-import { triggerVectorPDFExport } from './lib/exporters';
+import {
+  exportCoverLetterToPDF,
+  exportCVToATSVectorPDF,
+  exportElementToVisualPDF,
+  triggerBrowserPrintExport,
+} from './lib/exporters';
 import { getTemplateById } from './templates/registry';
 import { CVPreviewRenderer } from './templates/CVPreviewRenderer';
 import { DashboardView } from './components/DashboardView';
@@ -70,9 +77,11 @@ function buildSeededInitialState(): WorkspaceState {
     jobDescription: SAMPLE_JD,
     status: 'applied',
     appliedAt: now,
-    notes: 'Submitted tailored CV emphasizing React design systems, PostgreSQL optimization, and OpenLedger Sync.',
+    notes:
+      'Submitted tailored CV emphasizing React design systems, PostgreSQL optimization, and OpenLedger Sync.',
     templateId: 'swiss-minimal',
     paperSize: 'a4',
+    pageMode: 'multi',
     accentColor: '#1F513F',
     fontScale: 'standard',
     tailoringMode: 'offline',
@@ -109,6 +118,13 @@ export default function App() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [printMode, setPrintMode] = useState<'cv' | 'cover-letter'>('cv');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
+      return 'dark';
+    }
+    return 'light';
+  });
+
   const [aiStatus, setAiStatus] = useState<AIStatusInfo>({
     available: false,
     geminiConfigured: false,
@@ -116,17 +132,28 @@ export default function App() {
     providers: [],
   });
 
-  // Linked PC file handle (when user saves/opens via File System Access API)
   const [pcFileHandle, setPcFileHandle] = useState<FileSystemFileHandleLike | null>(null);
   const [pcFileName, setPcFileName] = useState<string | null>(null);
+  const [isExportingVisual, setIsExportingVisual] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
+  const offscreenSheetRef = useRef<HTMLDivElement | null>(null);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
+
+  // Sync light/dark theme class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('rest_cv_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
 
   // Load persisted IndexedDB / localStorage workspace on mount
   useEffect(() => {
@@ -142,14 +169,17 @@ export default function App() {
       });
 
     fetch('/api/ai/status')
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        const ct = r.headers.get('content-type') || '';
+        return r.ok && ct.includes('application/json') ? r.json() : null;
+      })
       .then((data) => {
         if (active && data && typeof data.available === 'boolean') {
           setAiStatus(data as AIStatusInfo);
         }
       })
       .catch(() => {
-        // Offline-only mode stays default cleanly
+        // Offline-only / static Netlify hosting stays clean without errors
       });
 
     return () => {
@@ -191,7 +221,6 @@ export default function App() {
     return counts;
   }, [workspace.applications]);
 
-  // PC Local Disk Save / Open Handlers
   const handleSaveToPC = async () => {
     try {
       const result = await pickAndSavePCWorkspaceFile({
@@ -226,7 +255,6 @@ export default function App() {
     }
   };
 
-  // Profile CRUD
   const handleUpdateProfile = (updated: MasterProfile) => {
     setWorkspace((prev) => ({
       ...prev,
@@ -282,8 +310,7 @@ export default function App() {
       return {
         ...prev,
         profiles: remaining,
-        activeProfileId:
-          prev.activeProfileId === id ? remaining[0].id : prev.activeProfileId,
+        activeProfileId: prev.activeProfileId === id ? remaining[0].id : prev.activeProfileId,
         lastSavedAt: new Date().toISOString(),
       };
     });
@@ -324,7 +351,6 @@ export default function App() {
     }
   };
 
-  // Optional Server-Side AI Helper
   const applyAIRefinementToCV = async (
     baseCV: CVData,
     jobDescription: string,
@@ -385,7 +411,6 @@ export default function App() {
     };
   };
 
-  // Create Tailored CV from JD
   const handleCreateTailoredApplication = async (params: {
     profileId: string;
     company: string;
@@ -394,10 +419,8 @@ export default function App() {
     useAI: boolean;
     provider?: 'gemini' | 'custom';
   }) => {
-    const profile =
-      workspace.profiles.find((p) => p.id === params.profileId) || activeProfile;
+    const profile = workspace.profiles.find((p) => p.id === params.profileId) || activeProfile;
 
-    // Step 1: Deterministic offline engine runs first (always fast & reliable)
     const offlineResult = tailorCVOffline(
       profile.cv,
       params.jobDescription,
@@ -408,7 +431,6 @@ export default function App() {
     let finalCV = offlineResult.tailoredCV;
     let modeUsed: 'offline' | 'ai' = 'offline';
 
-    // Step 2: Optional Server-Side AI polish if explicitly requested
     if (params.useAI) {
       try {
         const aiOut = await applyAIRefinementToCV(
@@ -447,6 +469,7 @@ export default function App() {
       notes: '',
       templateId: 'swiss-minimal',
       paperSize: 'a4',
+      pageMode: 'multi',
       accentColor: '#1F513F',
       fontScale: 'standard',
       tailoringMode: modeUsed,
@@ -479,9 +502,7 @@ export default function App() {
       lastSavedAt: now,
     }));
 
-    notify(
-      `Tailored CV created for ${params.company} · ATS match ${report.overallScore}%.`
-    );
+    notify(`Tailored CV created for ${params.company} · ATS match ${report.overallScore}%.`);
   };
 
   const handleUpdateApplication = (updated: TailoredApplication) => {
@@ -630,7 +651,8 @@ export default function App() {
     handleUpdateApplication({
       ...target,
       status,
-      appliedAt: status === 'applied' && !target.appliedAt ? new Date().toISOString() : target.appliedAt,
+      appliedAt:
+        status === 'applied' && !target.appliedAt ? new Date().toISOString() : target.appliedAt,
       updatedAt: new Date().toISOString(),
     });
   };
@@ -688,18 +710,80 @@ export default function App() {
     }
   };
 
-  const handleTriggerPDF = (mode: 'cv' | 'cover-letter') => {
+  const handleDownloadATSPDF = (mode: 'cv' | 'cover-letter') => {
+    try {
+      if (mode === 'cover-letter' && activeApplication) {
+        const baseName = `${activeApplication.cv.personal.fullName}-${activeApplication.company}-${activeApplication.roleTitle}`;
+        exportCoverLetterToPDF(activeApplication.cv, activeApplication.coverLetter, baseName, {
+          paperSize: activeApplication.paperSize,
+          accentColor: activeApplication.accentColor,
+        });
+        notify('Downloaded Cover Letter (.pdf).');
+        return;
+      }
+
+      const targetCV = view === 'profiles' ? activeProfile.cv : activeApplication?.cv || activeProfile.cv;
+      const paper = activeApplication?.paperSize || 'a4';
+      const pageMode = activeApplication?.pageMode || 'multi';
+      const accent = activeApplication?.accentColor || '#1F513F';
+      const fontScale = activeApplication?.fontScale || 'standard';
+      const baseName =
+        view === 'profiles' || !activeApplication
+          ? `${activeProfile.cv.personal.fullName}-${activeProfile.name}`
+          : `${activeApplication.cv.personal.fullName}-${activeApplication.company}-${activeApplication.roleTitle}`;
+
+      const { pageCount } = exportCVToATSVectorPDF(targetCV, baseName, {
+        paperSize: paper,
+        pageMode,
+        accentColor: accent,
+        fontScale,
+      });
+      notify(`Downloaded ATS Vector PDF (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}).`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not generate PDF file.');
+    }
+  };
+
+  const handleDownloadVisualPDF = async () => {
+    if (isExportingVisual) return;
+    setIsExportingVisual(true);
+    setPrintMode('cv');
+    try {
+      // Wait a frame so the offscreen unscaled sheet reflects any latest edits
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined)));
+      const paper = activeApplication?.paperSize || 'a4';
+      const baseName =
+        view === 'profiles' || !activeApplication
+          ? `${activeProfile.cv.personal.fullName}-${activeProfile.name}`
+          : `${activeApplication.cv.personal.fullName}-${activeApplication.company}-${activeApplication.roleTitle}`;
+
+      const { pageCount } = await exportElementToVisualPDF(offscreenSheetRef.current, baseName, {
+        paperSize: paper,
+      });
+      notify(`Downloaded Visual Template PDF (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}).`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Visual PDF export failed. Try ATS Vector PDF.');
+    } finally {
+      setIsExportingVisual(false);
+    }
+  };
+
+  const handleTriggerBrowserPrint = (mode: 'cv' | 'cover-letter') => {
     setPrintMode(mode);
     const paper = activeApplication?.paperSize || 'a4';
     const title = activeApplication
       ? `${activeApplication.cv.personal.fullName} - ${activeApplication.roleTitle}${mode === 'cover-letter' ? ' Cover Letter' : ''}`
       : `${activeProfile.cv.personal.fullName} - CV`;
-    setTimeout(() => {
-      triggerVectorPDFExport(paper, title);
-    }, 60);
+    window.setTimeout(() => {
+      triggerBrowserPrintExport(paper, title);
+    }, 80);
   };
 
-  const navItems: Array<{ id: NavView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const navItems: Array<{
+    id: NavView;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'dashboard', label: 'Dashboard & History', icon: LayoutDashboard },
     { id: 'profiles', label: 'Master Profiles', icon: Users },
     { id: 'studio', label: 'Tailor Studio', icon: Sliders },
@@ -716,26 +800,37 @@ export default function App() {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#F2F0EA] border-r border-[#E5E2DA]">
+    <div className="flex flex-col h-full bg-[#F2F0EA] dark:bg-[#1B1A17] border-r border-[#E5E2DA] dark:border-[#302E29]">
       {/* Brand Wordmark */}
-      <div className="h-14 px-5 flex items-center justify-between border-b border-[#E5E2DA]">
+      <div className="h-14 px-5 flex items-center justify-between border-b border-[#E5E2DA] dark:border-[#302E29]">
         <button
           type="button"
           onClick={() => {
             setView('dashboard');
             setMobileMenuOpen(false);
           }}
-          className="font-display text-lg font-bold tracking-tight text-[#1F513F] whitespace-nowrap"
+          className="font-display text-lg font-bold tracking-tight text-[#1F513F] dark:text-[#6CC4A1] whitespace-nowrap"
         >
           Rest CV
         </button>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1.5 text-[#6E6A63] hover:text-[#262420]"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="p-1.5 text-[#5E5A53] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] hover:bg-[#E7E4DC] dark:hover:bg-[#282622] rounded-lg transition-colors"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden p-1.5 text-[#6E6A63] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Primary Navigation */}
@@ -753,8 +848,8 @@ export default function App() {
               }}
               className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-white text-[#1F513F] shadow-2xs border border-[#E5E2DA]'
-                  : 'text-[#524E47] hover:bg-[#E9E6DE] hover:text-[#262420]'
+                  ? 'bg-white dark:bg-[#262420] text-[#1F513F] dark:text-[#6CC4A1] shadow-2xs border border-[#E5E2DA] dark:border-[#38352E]'
+                  : 'text-[#524E47] dark:text-[#B5B0A6] hover:bg-[#E9E6DE] dark:hover:bg-[#24221E] hover:text-[#262420] dark:hover:text-[#EFECE6]'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -766,12 +861,12 @@ export default function App() {
 
       {/* Profiles & CV Counter List */}
       <div className="px-4 pt-4 pb-2 flex-1 overflow-y-auto">
-        <div className="flex items-center justify-between text-xs font-medium text-[#7A756C] mb-2 px-1">
+        <div className="flex items-center justify-between text-xs font-medium text-[#7A756C] dark:text-[#8E897F] mb-2 px-1">
           <span>Profiles</span>
           <button
             type="button"
             onClick={handleCreateProfile}
-            className="text-[#1F513F] hover:underline"
+            className="text-[#1F513F] dark:text-[#6CC4A1] hover:underline"
           >
             + New
           </button>
@@ -791,14 +886,12 @@ export default function App() {
                 }}
                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors ${
                   isSelected
-                    ? 'bg-[#EBF2EE] text-[#1F513F] font-medium'
-                    : 'text-[#4E4A43] hover:bg-[#E9E6DE]'
+                    ? 'bg-[#EBF2EE] dark:bg-[#1C2E27] text-[#1F513F] dark:text-[#6CC4A1] font-medium'
+                    : 'text-[#4E4A43] dark:text-[#B5B0A6] hover:bg-[#E9E6DE] dark:hover:bg-[#24221E]'
                 }`}
               >
                 <span className="truncate">{prof.name}</span>
-                <span className="font-mono-tabular text-[11px] opacity-80 shrink-0">
-                  {count}
-                </span>
+                <span className="font-mono-tabular text-[11px] opacity-80 shrink-0">{count}</span>
               </button>
             );
           })}
@@ -806,12 +899,12 @@ export default function App() {
       </div>
 
       {/* Local-First + PC Disk Storage Panel */}
-      <div className="p-3.5 border-t border-[#E5E2DA] space-y-2.5 bg-[#ECEAE2]/60">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-[#3A3731]">
-          <HardDrive className="w-3.5 h-3.5 text-[#1F513F]" />
+      <div className="p-3.5 border-t border-[#E5E2DA] dark:border-[#302E29] space-y-2.5 bg-[#ECEAE2]/60 dark:bg-[#171613]">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[#3A3731] dark:text-[#E2DFD7]">
+          <HardDrive className="w-3.5 h-3.5 text-[#1F513F] dark:text-[#6CC4A1]" />
           <span>Local & PC Storage</span>
         </div>
-        <p className="text-[11px] text-[#6E6A63] leading-snug">
+        <p className="text-[11px] text-[#6E6A63] dark:text-[#9A958B] leading-snug">
           {pcFileName
             ? `Synced with ${pcFileName}`
             : 'Auto-saved in browser. Save a .restcv.json file to store directly on your PC.'}
@@ -820,16 +913,16 @@ export default function App() {
           <button
             type="button"
             onClick={handleSaveToPC}
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#262420] bg-white border border-[#D8D4CA] hover:bg-[#FAF9F6] rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#262420] dark:text-[#EFECE6] bg-white dark:bg-[#24221E] border border-[#D8D4CA] dark:border-[#3A3731] hover:bg-[#FAF9F6] dark:hover:bg-[#2C2A25] rounded-md transition-colors whitespace-nowrap"
           >
-            <Save className="w-3 h-3 text-[#1F513F]" /> Save PC
+            <Save className="w-3 h-3 text-[#1F513F] dark:text-[#6CC4A1]" /> Save PC
           </button>
           <button
             type="button"
             onClick={handleOpenFromPC}
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#262420] bg-white border border-[#D8D4CA] hover:bg-[#FAF9F6] rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#262420] dark:text-[#EFECE6] bg-white dark:bg-[#24221E] border border-[#D8D4CA] dark:border-[#3A3731] hover:bg-[#FAF9F6] dark:hover:bg-[#2C2A25] rounded-md transition-colors whitespace-nowrap"
           >
-            <FolderOpen className="w-3 h-3 text-[#1F513F]" /> Load PC
+            <FolderOpen className="w-3 h-3 text-[#1F513F] dark:text-[#6CC4A1]" /> Load PC
           </button>
         </div>
       </div>
@@ -838,8 +931,7 @@ export default function App() {
 
   return (
     <>
-      {/* Main Interactive Application Shell (hidden cleanly during PDF print) */}
-      <div className="no-print min-h-screen flex bg-[#F6F5F1] text-[#262420]">
+      <div className="no-print min-h-screen flex bg-[#F6F5F1] dark:bg-[#151412] text-[#262420] dark:text-[#EFECE6]">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block w-[248px] shrink-0 sticky top-0 h-screen">
           {sidebarContent}
@@ -849,39 +941,45 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 lg:hidden flex">
             <div className="w-[268px] max-w-[82vw] h-full shadow-xl">{sidebarContent}</div>
-            <div
-              className="flex-1 bg-[#1C1B18]/40"
-              onClick={() => setMobileMenuOpen(false)}
-            />
+            <div className="flex-1 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
           </div>
         )}
 
         {/* Main Viewport */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Single-Row Contextual Top Bar */}
-          <header className="sticky top-0 z-20 h-14 bg-[#F6F5F1]/95 backdrop-blur-xs border-b border-[#E5E2DA] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <header className="sticky top-0 z-20 h-14 bg-[#F6F5F1]/95 dark:bg-[#151412]/95 backdrop-blur-xs border-b border-[#E5E2DA] dark:border-[#302E29] px-4 sm:px-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 -ml-2 text-[#524E47] hover:text-[#262420] rounded-lg"
+                className="lg:hidden p-2 -ml-2 text-[#524E47] dark:text-[#B5B0A6] hover:text-[#262420] dark:hover:text-[#EFECE6] rounded-lg"
                 aria-label="Open navigation"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="text-xs sm:text-sm font-medium text-[#6E6A63] truncate">
-                <span className="text-[#262420] font-semibold">Rest CV</span>
-                <span className="mx-2 text-[#B8B2A6]">/</span>
+              <div className="text-xs sm:text-sm font-medium text-[#6E6A63] dark:text-[#A8A399] truncate">
+                <span className="text-[#262420] dark:text-[#EFECE6] font-semibold">Rest CV</span>
+                <span className="mx-2 text-[#B8B2A6] dark:text-[#57534C]">/</span>
                 <span>{breadcrumbLabel[view]}</span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="lg:hidden p-2 text-[#5E5A53] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] rounded-lg"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+
               {view !== 'studio' && (
                 <button
                   type="button"
                   onClick={() => setView('studio')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1F513F] hover:bg-[#173E30] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1F513F] hover:bg-[#173E30] dark:bg-[#2D7359] dark:hover:bg-[#3B8F70] rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   <FilePlus2 className="w-3.5 h-3.5" /> Tailor Studio
                 </button>
@@ -889,10 +987,10 @@ export default function App() {
               {view === 'studio' && activeApplication && (
                 <button
                   type="button"
-                  onClick={() => handleTriggerPDF('cv')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1F513F] hover:bg-[#173E30] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  onClick={() => handleDownloadATSPDF('cv')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1F513F] hover:bg-[#173E30] dark:bg-[#2D7359] dark:hover:bg-[#3B8F70] rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
-                  Export PDF
+                  Download PDF
                 </button>
               )}
             </div>
@@ -953,6 +1051,7 @@ export default function App() {
                   }));
                   setView('studio');
                 }}
+                onNotify={notify}
               />
             )}
 
@@ -967,13 +1066,16 @@ export default function App() {
                     : null
                 }
                 aiStatus={aiStatus}
+                isExportingVisualPDF={isExportingVisual}
                 onCreateTailoredApplication={handleCreateTailoredApplication}
                 onUpdateApplication={handleUpdateApplication}
                 onRefineWithAI={handleRefineExistingWithAI}
                 onRefineCoverLetterWithAI={handleRefineCoverWithAI}
                 onSaveManualVersion={handleSaveManualVersion}
                 onRestoreVersion={handleRestoreVersion}
-                onTriggerPDFExport={handleTriggerPDF}
+                onDownloadATSPDF={handleDownloadATSPDF}
+                onDownloadVisualPDF={handleDownloadVisualPDF}
+                onTriggerBrowserPrint={handleTriggerBrowserPrint}
                 onOpenTemplatesGallery={() => setView('templates')}
                 onNotify={notify}
               />
@@ -998,14 +1100,18 @@ export default function App() {
 
         {/* Quiet Non-Blocking Toast Confirmation */}
         {toast && (
-          <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border border-[#2D5A4B] bg-[#1F513F] text-white px-4 py-2.5 text-xs font-medium shadow-lg">
+          <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border border-[#2D5A4B] dark:border-[#3B8F70] bg-[#1F513F] dark:bg-[#245945] text-white px-4 py-2.5 text-xs font-medium shadow-lg">
             {toast}
           </div>
         )}
       </div>
 
-      {/* Vector-Sharp Print-Only Sheet (renders exclusively when exporting PDF) */}
-      <div className="hidden print-only-root bg-white">
+      {/* Unscaled Offscreen Sheet for Accurate Multi-Page Print & 1:1 Visual Template PDF Capture */}
+      <div
+        ref={offscreenSheetRef}
+        aria-hidden="true"
+        className="print-only-offscreen print-only-root bg-white"
+      >
         {printMode === 'cover-letter' && activeApplication ? (
           <div className="p-14 font-body text-[#22201D] max-w-[780px] mx-auto leading-relaxed text-[13px]">
             <header className="pb-4 mb-6 border-b border-[#D8D4CA]">
@@ -1032,10 +1138,17 @@ export default function App() {
           </div>
         ) : (
           <CVPreviewRenderer
-            cv={activeApplication?.cv || activeProfile.cv}
-            templateId={activeApplication?.templateId || 'swiss-minimal'}
+            cv={view === 'profiles' ? activeProfile.cv : activeApplication?.cv || activeProfile.cv}
+            templateId={
+              view === 'profiles'
+                ? 'modern-editorial'
+                : activeApplication?.templateId || 'swiss-minimal'
+            }
             paperSize={activeApplication?.paperSize || 'a4'}
-            accentColor={activeApplication?.accentColor || '#1F513F'}
+            pageMode={activeApplication?.pageMode || 'multi'}
+            accentColor={
+              view === 'profiles' ? '#1F513F' : activeApplication?.accentColor || '#1F513F'
+            }
             fontScale={activeApplication?.fontScale || 'standard'}
             forPrint
           />

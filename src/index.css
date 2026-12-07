@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --bg-canvas: #f6f5f1;
@@ -18,11 +19,26 @@
   --font-serif: "Source Serif 4", Georgia, Cambria, serif;
 }
 
+.dark {
+  --bg-canvas: #151412;
+  --bg-surface: #1f1e1b;
+  --bg-subtle: #282622;
+  --border-hairline: #302e29;
+  --border-strong: #413e37;
+  --text-primary: #efece6;
+  --text-secondary: #a8a399;
+  --text-muted: #7f7a70;
+  --accent-forest: #3b8f70;
+  --accent-forest-hover: #2d7359;
+  --accent-forest-soft: #1c2e27;
+}
+
 @layer base {
   body {
     font-family: var(--font-body);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   h1, h2, h3, h4 {
@@ -48,7 +64,7 @@
   font-family: var(--font-serif);
 }
 
-/* Custom calm scrollbar */
+/* Calm scrollbars for light & dark themes */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -63,8 +79,26 @@
   border-radius: 9999px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: #3d3a33;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: #bdb7aa;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #524e45;
+}
+
+/* Keep print/visual-capture sheet mounted offscreen at full 1:1 dimensions so DOM pagination & visual PDF capture always measure accurately */
+.print-only-offscreen {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  pointer-events: none;
+  z-index: -1;
+  overflow: visible;
 }
 
 /* Vector-sharp automated PDF export via isolated print sheet */
@@ -77,6 +111,7 @@
   html,
   body {
     background: #ffffff !important;
+    color: #22201d !important;
     margin: 0 !important;
     padding: 0 !important;
     -webkit-print-color-adjust: exact !important;
@@ -87,9 +122,14 @@
     display: none !important;
   }
 
-  .print-only-root {
+  .print-only-root,
+  .print-only-offscreen {
     display: block !important;
     position: static !important;
+    left: auto !important;
+    top: auto !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -98,8 +138,25 @@
     transform: none !important;
   }
 
+  .cv-print-page {
+    break-after: page;
+    page-break-after: always;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+
+  .cv-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
   .cv-print-break-avoid {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .cv-print-heading {
+    break-after: avoid;
+    page-break-after: avoid;
   }
 }

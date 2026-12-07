@@ -57,12 +57,12 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#E5E2DA]">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#E5E2DA] dark:border-[#302E29]">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#262420]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#262420] dark:text-[#EFECE6]">
             Template Library
           </h1>
-          <p className="text-sm text-[#6E6A63] mt-1">
+          <p className="text-sm text-[#6E6A63] dark:text-[#A8A399] mt-1">
             {CV_TEMPLATES.length} curated open-source templates rendered live with your current profile data.
           </p>
         </div>
@@ -75,15 +75,15 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Europass, LaTeX, Academic..."
-              className="pl-9 pr-3 py-2 text-sm bg-white border border-[#DDD8CE] rounded-lg text-[#262420] placeholder:text-[#9A958B] focus:border-[#1F513F] focus:outline-none w-64"
+              className="pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#1F1E1B] border border-[#DDD8CE] dark:border-[#3A3731] rounded-lg text-[#262420] dark:text-[#EFECE6] placeholder:text-[#9A958B] dark:placeholder:text-[#7A756C] focus:border-[#1F513F] dark:focus:border-[#3B8F70] focus:outline-none w-64"
             />
           </div>
           <button
             type="button"
             onClick={() => setShowContribute((v) => !v)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#262420] bg-white border border-[#D8D4CA] hover:bg-[#F3F1EC] rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#262420] dark:text-[#EFECE6] bg-white dark:bg-[#1F1E1B] border border-[#D8D4CA] dark:border-[#3A3731] hover:bg-[#F3F1EC] dark:hover:bg-[#282622] rounded-lg transition-colors whitespace-nowrap"
           >
-            <Code2 className="w-3.5 h-3.5 text-[#1F513F]" />
+            <Code2 className="w-3.5 h-3.5 text-[#1F513F] dark:text-[#6CC4A1]" />
             {showContribute ? 'Hide GitHub Guide' : 'Contribute a Template'}
           </button>
         </div>
@@ -91,26 +91,26 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
 
       {/* Open-Source GitHub Contribution Blueprint */}
       {showContribute && (
-        <div className="rounded-xl border border-[#DCE5E0] bg-white p-5 space-y-3">
+        <div className="rounded-xl border border-[#DCE5E0] dark:border-[#2C4A3E] bg-white dark:bg-[#1F1E1B] p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-sm font-semibold text-[#262420]">
+              <h2 className="font-display text-sm font-semibold text-[#262420] dark:text-[#EFECE6]">
                 Open-Source Template Plugin Spec (GitHub Community)
               </h2>
-              <p className="text-xs text-[#6E6A63] mt-0.5">
+              <p className="text-xs text-[#6E6A63] dark:text-[#A8A399] mt-0.5">
                 Rest CV registers templates declaratively so community contributors can add regional or discipline-specific CV formats in a single pull request.
               </p>
             </div>
             <button
               type="button"
               onClick={handleCopySnippet}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] hover:bg-[#DFECE5] rounded-md transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F513F] dark:text-[#6CC4A1] bg-[#EBF2EE] dark:bg-[#1C2E27] hover:bg-[#DFECE5] rounded-md transition-colors"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy Template Spec'}
             </button>
           </div>
-          <pre className="rounded-lg bg-[#201F1C] text-[#EAE7DF] p-4 text-xs font-mono-tabular overflow-x-auto leading-relaxed">
+          <pre className="rounded-lg bg-[#1C1B18] text-[#EAE7DF] p-4 text-xs font-mono-tabular overflow-x-auto leading-relaxed border border-[#302E29]">
             {TEMPLATE_CONTRIBUTION_SNIPPET}
           </pre>
         </div>
@@ -129,8 +129,8 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
               onClick={() => setCategory(cat)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 active
-                  ? 'bg-[#1F513F] text-white'
-                  : 'bg-white border border-[#E5E2DA] text-[#5E5A53] hover:text-[#262420] hover:bg-[#F3F1EC]'
+                  ? 'bg-[#1F513F] dark:bg-[#2D7359] text-white'
+                  : 'bg-white dark:bg-[#1F1E1B] border border-[#E5E2DA] dark:border-[#302E29] text-[#5E5A53] dark:text-[#A8A399] hover:text-[#262420] dark:hover:text-[#EFECE6] hover:bg-[#F3F1EC] dark:hover:bg-[#282622]'
               }`}
             >
               {cat} <span className="font-mono-tabular opacity-80">({count})</span>
@@ -141,15 +141,15 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
 
       {/* 22-Template Live Preview Grid */}
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-[#E5E2DA] bg-white p-12 text-center">
-          <p className="text-sm text-[#6E6A63]">No templates match “{search}”.</p>
+        <div className="rounded-xl border border-[#E5E2DA] dark:border-[#302E29] bg-white dark:bg-[#1F1E1B] p-12 text-center">
+          <p className="text-sm text-[#6E6A63] dark:text-[#A8A399]">No templates match “{search}”.</p>
           <button
             type="button"
             onClick={() => {
               setSearch('');
               setCategory('All');
             }}
-            className="mt-3 px-4 py-2 text-xs font-medium text-[#1F513F] bg-[#EBF2EE] rounded-lg"
+            className="mt-3 px-4 py-2 text-xs font-medium text-[#1F513F] dark:text-[#6CC4A1] bg-[#EBF2EE] dark:bg-[#1C2E27] rounded-lg"
           >
             Reset Filters
           </button>
@@ -161,14 +161,14 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
             return (
               <div
                 key={tpl.id}
-                className={`rounded-xl border bg-white overflow-hidden flex flex-col transition-all ${
+                className={`rounded-xl border bg-white dark:bg-[#1F1E1B] overflow-hidden flex flex-col transition-all ${
                   isSelected
-                    ? 'border-[#1F513F] ring-2 ring-[#1F513F]/15'
-                    : 'border-[#E5E2DA] hover:border-[#C8C2B6]'
+                    ? 'border-[#1F513F] dark:border-[#3B8F70] ring-2 ring-[#1F513F]/15 dark:ring-[#3B8F70]/25'
+                    : 'border-[#E5E2DA] dark:border-[#302E29] hover:border-[#C8C2B6] dark:hover:border-[#47433B]'
                 }`}
               >
                 {/* Live Scaled Document Thumbnail */}
-                <div className="relative h-[290px] bg-[#EFECE6] overflow-hidden border-b border-[#E5E2DA] flex justify-center pt-4">
+                <div className="relative h-[290px] bg-[#EFECE6] dark:bg-[#12110F] overflow-hidden border-b border-[#E5E2DA] dark:border-[#302E29] flex justify-center pt-4">
                   <div
                     className="origin-top shadow-sm pointer-events-none select-none"
                     style={{
@@ -181,6 +181,7 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                       templateId={tpl.id}
                       paperSize={tpl.paperDefault}
                       accentColor={tpl.accentDefault}
+                      thumbnail
                     />
                   </div>
                 </div>
@@ -189,30 +190,32 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                   <div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="font-display text-sm font-semibold text-[#262420]">
+                      <h3 className="font-display text-sm font-semibold text-[#262420] dark:text-[#EFECE6]">
                         {tpl.name}
                       </h3>
-                      <span className="text-xs font-mono-tabular text-[#1F513F] font-medium whitespace-nowrap">
+                      <span className="text-xs font-mono-tabular text-[#1F513F] dark:text-[#6CC4A1] font-medium whitespace-nowrap">
                         {tpl.atsRating}
                       </span>
                     </div>
-                    <div className="text-xs text-[#7A756C] mt-1">
+                    <div className="text-xs text-[#7A756C] dark:text-[#8E897F] mt-1">
                       {tpl.category} · {tpl.paperDefault.toUpperCase()} · {tpl.author}
                     </div>
-                    <p className="text-xs text-[#5E5A53] mt-2 leading-relaxed">
+                    <p className="text-xs text-[#5E5A53] dark:text-[#A8A399] mt-2 leading-relaxed">
                       {tpl.description}
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[#7A756C] truncate">{tpl.bestFor}</span>
+                  <div className="pt-2 border-t border-[#F0EDE6] dark:border-[#2C2A25] flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#7A756C] dark:text-[#8E897F] truncate">
+                      {tpl.bestFor}
+                    </span>
                     <button
                       type="button"
                       onClick={() => onSelectTemplate(tpl.id)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                         isSelected
-                          ? 'bg-[#EBF2EE] text-[#1F513F]'
-                          : 'bg-[#1F513F] text-white hover:bg-[#173E30]'
+                          ? 'bg-[#EBF2EE] dark:bg-[#1C2E27] text-[#1F513F] dark:text-[#6CC4A1]'
+                          : 'bg-[#1F513F] dark:bg-[#2D7359] text-white hover:bg-[#173E30] dark:hover:bg-[#3B8F70]'
                       }`}
                     >
                       {isSelected ? 'Active Style' : 'Use Template'}

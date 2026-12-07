@@ -1,5 +1,12 @@
 import mammoth from 'mammoth';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { CVData, DEFAULT_SECTION_ORDER, MasterProfile } from '../types/cv';
+import { MAX_UPLOAD_BYTES, normalizeCVData, safeJsonParse } from './sanitize';
+
+const MAX_PDF_PAGES = 25;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -48,7 +55,9 @@ export function parseResumePlainText(rawText: string): CVData {
   const phoneMatch = rawText.match(/(\+?\d[\d\s().-]{7,18}\d)/);
   const linkedinMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_-]+/i);
   const githubMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_-]+/i);
-  const urlMatch = rawText.match(/https?:\/\/(?!(?:www\.)?(?:linkedin|github)\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\S*/i);
+  const urlMatch = rawText.match(
+    /https?:\/\/(?!(?:www\.)?(?:linkedin|github)\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\S*/i
+  );
 
   cv.personal.fullName = nonEmpty[0].replace(/^#+\s*/, '').slice(0, 80);
   if (nonEmpty[1] && !nonEmpty[1].includes('@') && nonEmpty[1].length < 110) {
@@ -62,10 +71,16 @@ export function parseResumePlainText(rawText: string): CVData {
 
   // Partition lines by common resume section headers
   const sectionMatchers: Array<{ key: string; re: RegExp }> = [
-    { key: 'summary', re: /^(?:professional\s+)?(?:summary|profile|objective|about(?:\s+me)?)$/i },
-    { key: 'experience', re: /^(?:work\s+|professional\s+)?(?:experience|employment(?:\s+history)?|career\s+history)$/i },
-    { key: 'projects', re: /^(?:key\s+|selected\s+|personal\s+)?projects$/i },
-    { key: 'skills', re: /^(?:technical\s+|core\s+)?(?:skills|technologies|competencies|skills\s*&\s*technologies)$/i },
+    { key: 'summary', re: /^(?:professional\s+|executive\s+)?(?:summary|profile|objective|about(?:\s+me)?)$/i },
+    {
+      key: 'experience',
+      re: /^(?:work\s+|professional\s+|relevant\s+)?(?:experience|employment(?:\s+history)?|career\s+history)$/i,
+    },
+    { key: 'projects', re: /^(?:key\s+|selected\s+|personal\s+|notable\s+)?projects$/i },
+    {
+      key: 'skills',
+      re: /^(?:technical\s+|core\s+|key\s+)?(?:skills|technologies|competencies|skills\s*&\s*technologies|tech\s+stack)$/i,
+    },
     { key: 'education', re: /^education(?:\s*&\s*training)?$/i },
     { key: 'certifications', re: /^(?:certifications?|licenses?(?:\s*&\s*certifications?)?)$/i },
     { key: 'languages', re: /^languages?$/i },
@@ -77,7 +92,10 @@ export function parseResumePlainText(rawText: string): CVData {
   let currentSection = 'header';
 
   for (let i = 1; i < nonEmpty.length; i++) {
-    const cleanHeader = nonEmpty[i].replace(/^#+\s*/, '').replace(/:$/, '').trim();
+    const cleanHeader = nonEmpty[i]
+      .replace(/^#+\s*/, '')
+      .replace(/[:\-_]+$/, '')
+      .trim();
     const matched = sectionMatchers.find((m) => m.re.test(cleanHeader));
     if (matched) {
       currentSection = matched.key;
@@ -98,7 +116,7 @@ export function parseResumePlainText(rawText: string): CVData {
     buckets.skills.forEach((line, idx) => {
       const colonIdx = line.indexOf(':');
       if (colonIdx > 1 && colonIdx < 36) {
-        const category = line.slice(0, colonIdx).replace(/^[-•*]\s*/, '').trim();
+        const category = line.slice(0, colonIdx).replace(/^[-•*▪]\s*/, '').trim();
         const items = line
           .slice(colonIdx + 1)
           .split(/[,|•·]/)
@@ -109,7 +127,7 @@ export function parseResumePlainText(rawText: string): CVData {
         }
       } else {
         const items = line
-          .replace(/^[-•*]\s*/, '')
+          .replace(/^[-•*▪]\s*/, '')
           .split(/[,|•·]/)
           .map((s) => s.trim())
           .filter(Boolean);
@@ -128,7 +146,7 @@ export function parseResumePlainText(rawText: string): CVData {
   if (buckets.experience?.length) {
     let activeExp: CVData['experience'][number] | null = null;
     for (const line of buckets.experience) {
-      const isBullet = /^[-•*–]\s+/.test(line);
+      const isBullet = /^[-•*–▪◦]\s+/.test(line);
       if (isBullet) {
         if (!activeExp) {
           activeExp = {
@@ -143,21 +161,22 @@ export function parseResumePlainText(rawText: string): CVData {
           };
           cv.experience.push(activeExp);
         }
-        activeExp.bullets.push(line.replace(/^[-•*–]\s+/, '').trim());
+        activeExp.bullets.push(line.replace(/^[-•*–▪◦]\s+/, '').trim());
       } else {
-        // Likely role/company header line
         const dateRange = line.match(
           /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4})\s*[-–—to]+\s*((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|Present|Current)/i
         );
         const stripped = dateRange ? line.replace(dateRange[0], '').trim() : line;
-        const parts = stripped.split(/\s*[|—–@-]\s*/).filter(Boolean);
+        const parts = stripped.split(/\s*[|—–@·]\s*/).filter(Boolean);
 
-        // If previous entry has no bullets yet and this line looks like subtitle/dates, merge
         if (activeExp && activeExp.bullets.length === 0 && dateRange && !activeExp.startDate) {
           activeExp.startDate = dateRange[1];
           activeExp.endDate = dateRange[2];
           activeExp.current = /present|current/i.test(dateRange[2]);
           if (parts[0] && !activeExp.location) activeExp.location = parts[0];
+        } else if (activeExp && activeExp.bullets.length > 0 && line.length > 90 && !dateRange) {
+          // Long sentence without bullet symbol in PDF extraction -> treat as bullet
+          activeExp.bullets.push(line);
         } else {
           activeExp = {
             id: uid('exp'),
@@ -179,11 +198,13 @@ export function parseResumePlainText(rawText: string): CVData {
   if (buckets.projects?.length) {
     let activeProj: CVData['projects'][number] | null = null;
     for (const line of buckets.projects) {
-      const isBullet = /^[-•*–]\s+/.test(line);
+      const isBullet = /^[-•*–▪◦]\s+/.test(line);
       if (isBullet && activeProj) {
-        activeProj.highlights.push(line.replace(/^[-•*–]\s+/, '').trim());
+        activeProj.highlights.push(line.replace(/^[-•*–▪◦]\s+/, '').trim());
+      } else if (activeProj && !activeProj.description && line.length > 65) {
+        activeProj.description = line;
       } else {
-        const parts = line.split(/\s*[|—–]\s*/).filter(Boolean);
+        const parts = line.split(/\s*[|—–·]\s*/).filter(Boolean);
         activeProj = {
           id: uid('proj'),
           name: parts[0] || line,
@@ -202,13 +223,18 @@ export function parseResumePlainText(rawText: string): CVData {
   // Education
   if (buckets.education?.length) {
     buckets.education.forEach((line) => {
-      if (/^[-•*]\s+/.test(line) && cv.education.length > 0) {
+      if (/^[-•*▪]\s+/.test(line) && cv.education.length > 0) {
         const last = cv.education[cv.education.length - 1];
-        last.honors = last.honors ? `${last.honors}; ${line.replace(/^[-•*]\s+/, '')}` : line.replace(/^[-•*]\s+/, '');
+        last.honors = last.honors
+          ? `${last.honors}; ${line.replace(/^[-•*▪]\s+/, '')}`
+          : line.replace(/^[-•*▪]\s+/, '');
         return;
       }
       const dateMatch = line.match(/(\d{4})\s*[-–—]\s*(\d{4}|Present)/i);
-      const parts = line.replace(dateMatch?.[0] || '', '').split(/\s*[|,—–]\s*/).filter(Boolean);
+      const parts = line
+        .replace(dateMatch?.[0] || '', '')
+        .split(/\s*[|,—–·]\s*/)
+        .filter(Boolean);
       cv.education.push({
         id: uid('edu'),
         institution: parts[0] || line,
@@ -224,7 +250,7 @@ export function parseResumePlainText(rawText: string): CVData {
   // Certifications
   if (buckets.certifications?.length) {
     buckets.certifications.forEach((line) => {
-      const cleaned = line.replace(/^[-•*]\s+/, '');
+      const cleaned = line.replace(/^[-•*▪]\s+/, '');
       const parts = cleaned.split(/\s*[|—–-]\s*/).filter(Boolean);
       cv.certifications.push({
         id: uid('cert'),
@@ -255,7 +281,7 @@ export function parseResumePlainText(rawText: string): CVData {
   // Publications
   if (buckets.publications?.length) {
     buckets.publications.forEach((line) => {
-      const cleaned = line.replace(/^[-•*]\s+/, '');
+      const cleaned = line.replace(/^[-•*▪]\s+/, '');
       cv.publications.push({
         id: uid('pub'),
         title: cleaned,
@@ -268,7 +294,7 @@ export function parseResumePlainText(rawText: string): CVData {
   // Awards
   if (buckets.awards?.length) {
     buckets.awards.forEach((line) => {
-      const cleaned = line.replace(/^[-•*]\s+/, '');
+      const cleaned = line.replace(/^[-•*▪]\s+/, '');
       cv.awards.push({
         id: uid('awd'),
         title: cleaned,
@@ -282,32 +308,24 @@ export function parseResumePlainText(rawText: string): CVData {
 }
 
 export function parseResumeJSON(rawText: string): { cv: CVData; suggestedProfileName?: string } {
-  const parsed = JSON.parse(rawText);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const parsed = safeJsonParse<any>(rawText);
 
   // Format 1: Rest CV MasterProfile
   if (parsed && parsed.cv && parsed.cv.personal) {
     const profile = parsed as MasterProfile;
     return {
-      cv: {
-        ...createEmptyCV(),
-        ...profile.cv,
-        sectionOrder: profile.cv.sectionOrder?.length ? profile.cv.sectionOrder : [...DEFAULT_SECTION_ORDER],
-        hiddenSections: profile.cv.hiddenSections || [],
-      },
-      suggestedProfileName: profile.name,
+      cv: normalizeCVData(profile.cv),
+      suggestedProfileName: typeof profile.name === 'string' ? profile.name.slice(0, 60) : undefined,
     };
   }
 
   // Format 2: Rest CV CVData directly
   if (parsed && parsed.personal && Array.isArray(parsed.experience)) {
+    const normalized = normalizeCVData(parsed);
     return {
-      cv: {
-        ...createEmptyCV(),
-        ...parsed,
-        sectionOrder: parsed.sectionOrder?.length ? parsed.sectionOrder : [...DEFAULT_SECTION_ORDER],
-        hiddenSections: parsed.hiddenSections || [],
-      },
-      suggestedProfileName: parsed.personal.headline || parsed.personal.fullName,
+      cv: normalized,
+      suggestedProfileName: normalized.personal.headline || normalized.personal.fullName,
     };
   }
 
@@ -390,17 +408,99 @@ export function parseResumeJSON(rawText: string): { cv: CVData; suggestedProfile
       }));
     }
 
-    return { cv, suggestedProfileName: parsed.basics.label || parsed.basics.name };
+    return {
+      cv: normalizeCVData(cv),
+      suggestedProfileName:
+        typeof parsed.basics.label === 'string' && parsed.basics.label
+          ? parsed.basics.label.slice(0, 60)
+          : typeof parsed.basics.name === 'string'
+            ? parsed.basics.name.slice(0, 60)
+            : undefined,
+    };
   }
 
   throw new Error('Unsupported JSON structure. Expected Rest CV or JSON Resume format.');
 }
 
 export async function parseDocxResumeFile(file: File): Promise<CVData> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('Word file exceeds the 10 MB limit. Please upload a smaller resume document.');
+  }
   const arrayBuffer = await file.arrayBuffer();
   const result = await mammoth.extractRawText({ arrayBuffer });
   if (!result.value || result.value.trim().length < 10) {
     throw new Error('Could not extract readable text from this Word (.docx) file.');
   }
-  return parseResumePlainText(result.value);
+  return normalizeCVData(parseResumePlainText(result.value));
+}
+
+interface PdfTextItemLike {
+  str?: string;
+  transform?: number[];
+  hasEOL?: boolean;
+}
+
+export async function parsePdfResumeFile(file: File): Promise<CVData> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('PDF file exceeds the 10 MB limit. Please upload a smaller resume PDF.');
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({
+    data: new Uint8Array(arrayBuffer),
+    useWorkerFetch: false,
+  });
+
+  const pdf = await loadingTask.promise;
+  try {
+    const pagesToRead = Math.min(pdf.numPages, MAX_PDF_PAGES);
+    const pageTexts: string[] = [];
+
+    for (let pageNum = 1; pageNum <= pagesToRead; pageNum++) {
+      const page = await pdf.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const rows = new Map<number, Array<{ x: number; text: string }>>();
+
+      for (const rawItem of textContent.items) {
+        const item = rawItem as PdfTextItemLike;
+        const str = (item.str || '').trim();
+        if (!str) continue;
+        const x = item.transform?.[4] ?? 0;
+        const y = item.transform?.[5] ?? 0;
+        // Bucket text runs within ~4pt vertical tolerance onto the same line
+        const yKey = Math.round(y / 4) * 4;
+        const bucket = rows.get(yKey);
+        if (bucket) {
+          bucket.push({ x, text: str });
+        } else {
+          rows.set(yKey, [{ x, text: str }]);
+        }
+      }
+
+      const sortedLines = Array.from(rows.entries())
+        .sort((a, b) => b[0] - a[0])
+        .map(([, items]) =>
+          items
+            .sort((a, b) => a.x - b.x)
+            .map((it) => it.text)
+            .join(' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim()
+        )
+        .filter(Boolean);
+
+      pageTexts.push(sortedLines.join('\n'));
+    }
+
+    const fullText = pageTexts.join('\n\n').trim();
+    if (fullText.length < 15) {
+      throw new Error(
+        'This PDF appears to be an image scan with no selectable text. Paste your resume text directly or upload a text-based PDF/DOCX.'
+      );
+    }
+
+    return normalizeCVData(parseResumePlainText(fullText));
+  } finally {
+    await loadingTask.destroy();
+  }
 }
