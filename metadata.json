@@ -1,0 +1,6 @@
+{
+  "name": "Rest CV",
+  "description": "Local-first open-source CV tailoring studio with 22+ templates, offline ATS optimization, optional AI refinement, drag-and-drop editing, version history, and PDF/Word export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
